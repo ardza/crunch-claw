@@ -14,15 +14,15 @@ const Game = (function(){
 
   /* ---------------- save ---------------- */
   function defaultSave(){
-    return { v:1, name:null, money:2000, fans:0, shipped:0, games:[], best:0,
+    return { v:1, v2:1, name:null, money:2000, fans:0, shipped:0, games:[], best:0,
       staff:{ founder:{lvl:1}, kevin:{lvl:1} }, squad:['founder','kevin'],
-      genres:{ action:1, puzzle:1, adventure:1 }, topics:{ space:1, pirates:1, zombies:1, farming:1 },
+      genres:{ action:1, puzzle:1, adventure:1, rpg:1 }, topics:{ space:1, pirates:1, zombies:1, farming:1, cats:1, medieval:1 },
       tech:{}, combos:{}, dexClaimed:{}, contracts:[], jam:{ last:'', best:0, streak:0, lastDay:'' },
       stats:{ runs:0, bugs:0, bosses:{ crunch:0, scope:0, publisher:0 }, clears:0, deaths:0, floorsBest:0 },
-      settings:{ mute:false, music:true, haptics:true }, run:null, firstRunDone:false, created:Date.now() };
+      settings:{ mute:false, music:true, haptics:true }, seen:[], run:null, firstRunDone:false, created:Date.now() };
   }
   function load(){
-    try{ const j=localStorage.getItem(KEY); if(j){ const s=JSON.parse(j); const d=defaultSave(); for(const k in d) if(!(k in s)) s[k]=d[k]; s.settings=Object.assign(d.settings,s.settings); s.stats=Object.assign(d.stats,s.stats); s.jam=Object.assign(d.jam,s.jam); return s; } }catch(e){}
+    try{ const j=localStorage.getItem(KEY); if(j){ const s=JSON.parse(j); const d=defaultSave(); for(const k in d) if(!(k in s)) s[k]=d[k]; if(!s.v2){ s.v2=1; s.genres=s.genres||{}; s.topics=s.topics||{}; s.genres.rpg=1; s.topics.cats=1; s.topics.medieval=1; } s.settings=Object.assign(d.settings,s.settings); s.stats=Object.assign(d.stats,s.stats); s.jam=Object.assign(d.jam,s.jam); return s; } }catch(e){}
     return defaultSave();
   }
   function persist(){ try{ localStorage.setItem(KEY,JSON.stringify(save)); }catch(e){} }
@@ -94,7 +94,7 @@ const Game = (function(){
     h+='<div style="height:10px"></div>';
     const jDone=save.jam.last===today();
     h+='<div class="card row" data-act="tab" data-v="jobs"><div class="grow"><h3>Daily Game Jam</h3><p>'+(jDone?'Done for today. Streak: '+save.jam.streak+' day'+(save.jam.streak===1?'':'s')+'.':'<span class="gold">'+JAM_MODS.find(m=>m.id===jam.mod).name+'</span> is live. Bonus cash + fans for the first run of the day.')+'</p></div><span class="pill">'+(jDone?'DONE':'NEW')+'</span></div>';
-    h+='<div class="h1">Your squad ('+save.squad.length+'/'+slotsFor(level())+')</div><div class="card" style="padding:8px 12px">'+sq.map(s=>'<div class="row" style="padding:6px 0"><canvas class="av" data-av="staff:'+s.id+'"></canvas><div class="grow"><b style="font-size:14px">'+esc(s.name)+'</b> <span class="dim" style="font-size:11px">'+s.role+'</span><div style="font-size:12px;color:#c5cbea">'+esc(s.ab.name)+': '+esc(s.ab.desc)+'</div></div></div>').join('')+'<button class="btn sec sm" style="width:100%;margin-top:6px" data-act="tab" data-v="staff">Manage staff</button></div>';
+    h+='<div class="h1">Your squad ('+save.squad.length+'/'+slotsFor(level())+')</div><div class="card" style="padding:8px 12px">'+sq.map(s=>'<div class="row" style="padding:6px 0"><canvas class="av" data-av="staff:'+s.id+'"></canvas><div class="grow"><b style="font-size:14px">'+esc(s.name)+'</b> <span class="dim" style="font-size:11px">'+s.role+'</span><div style="font-size:12px;color:#c5cbea">'+esc(s.ab.name)+' (Lv '+(save.staff[s.id]?save.staff[s.id].lvl:1)+'): '+esc(abilityDesc(s.ab.id,save.staff[s.id]?save.staff[s.id].lvl:1))+'</div></div></div>').join('')+'<button class="btn sec sm" style="width:100%;margin-top:6px" data-act="tab" data-v="staff">Manage staff</button></div>';
     if(save.games.length){ h+='<div class="h1">Latest releases</div>'+save.games.slice(0,3).map(gameCard).join(''); }
     else h+='<div class="card"><p class="center">No games yet. The studio is a laptop, a lease and a dream.</p></div>';
     h+='<p class="center dim" style="font-size:12px;margin-top:12px">'+pick(HUB_QUIPS)+'</p>';
@@ -107,7 +107,7 @@ const Game = (function(){
     STAFF.forEach(s=>{
       const own=save.staff[s.id], inSq=save.squad.includes(s.id);
       h+='<div class="card'+(inSq?' glow':'')+'"><div class="row top"><canvas class="av" data-av="staff:'+s.id+'"></canvas><div class="grow"><div class="row" style="gap:6px"><b style="font-size:15px">'+esc(s.name)+'</b>'+(s.tag?'<span class="tagc" style="background:'+TAGS[s.tag].c+'">'+TAGS[s.tag].n+'</span>':'')+'</div><div class="dim" style="font-size:11px">'+esc(s.role)+'</div>'+(own?lvlDots(own.lvl):'')+'</div></div>'+
-        '<p><b class="gold">'+esc(s.ab.name)+'</b> · '+esc(s.ab.desc)+'</p><p class="dim" style="font-size:12px">Passive: '+esc(s.passive)+(s.tag&&own?' (+'+Math.round(staffTagBonus(own.lvl)*100)+'%)':'')+'</p><p class="dim" style="font-size:12px;font-style:italic">'+esc(s.bio)+'</p>';
+        '<p><b class="gold">'+esc(s.ab.name)+'</b> · '+esc(abilityDesc(s.ab.id,own?own.lvl:1))+' <span class="dim">(free drop)</span></p>'+(own&&own.lvl<STAFF_MAXLVL?'<p class="dim" style="font-size:12px">Lv '+(own.lvl+1)+': '+esc(abilityDesc(s.ab.id,own.lvl+1))+'</p>':'')+'<p class="dim" style="font-size:12px">Passive: '+esc(s.passive)+(s.tag&&own?' (+'+Math.round(staffTagBonus(own.lvl)*100)+'%)':'')+'</p><p class="dim" style="font-size:12px;font-style:italic">'+esc(s.bio)+'</p>';
       if(own){
         const up = own.lvl<STAFF_MAXLVL? staffUpCost(s.id,own.lvl):0, can=save.money>=up;
         h+='<div class="row" style="margin-top:8px"><button class="btn sm '+(inSq?'green':'sec')+' grow" data-act="squad" data-id="'+s.id+'">'+(inSq?'In squad (tap to bench)':'Add to squad')+'</button>'+(own.lvl<STAFF_MAXLVL?'<button class="btn sm '+(can?'':'dis')+'" data-act="levelup" data-id="'+s.id+'">Train '+money(up)+'</button>':'<span class="pill gold">MAX</span>')+'</div>';
@@ -121,7 +121,7 @@ const Game = (function(){
     const lvl=level(); let h='<div class="card"><p class="center" style="margin:0">Permanent upgrades that carry into every run. Paid for with cash from your releases.</p></div>';
     TECH.forEach(t=>{
       const cur=techLvl(t.id), next=t.tiers[cur], done=cur>=t.tiers.length;
-      h+='<div class="card"><div class="row top"><canvas class="av" data-av="tech:'+(t.id==='grip'?'link':t.id==='cap'?'people':t.id==='drops'?'clock':t.id==='morale'?'heart':t.id==='gfx'?'sun':t.id==='net'?'link':t.id==='proc'?'gem':t.id==='analytics'?'qmark':t.id==='qa'?'wrench':'trophy')+'"></canvas><div class="grow"><b style="font-size:15px">'+esc(t.name)+'</b><div class="dim" style="font-size:12px;margin-top:2px">'+esc(t.desc)+'</div><div class="lvl-dots">'+t.tiers.map((x,i)=>'<i class="'+(i<cur?'on':'')+'" style="width:22px"></i>').join('')+'</div></div></div>';
+      h+='<div class="card"><div class="row top"><canvas class="av" data-av="tech:'+(t.id==='grip'?'link':t.id==='cap'?'people':t.id==='drops'?'clock':t.id==='morale'?'heart':t.id==='gfx'?'sun':t.id==='net'?'link':t.id==='proc'?'gem':t.id==='analytics'?'qmark':t.id==='qa'?'wrench':t.id==='hero'?'people':t.id==='shield'?'heart':'trophy')+'"></canvas><div class="grow"><b style="font-size:15px">'+esc(t.name)+'</b><div class="dim" style="font-size:12px;margin-top:2px">'+esc(t.desc)+'</div><div class="lvl-dots">'+t.tiers.map((x,i)=>'<i class="'+(i<cur?'on':'')+'" style="width:22px"></i>').join('')+'</div></div></div>';
       if(done) h+='<div style="margin-top:8px"><span class="pill gold">Fully researched</span></div>';
       else if(lvl<next[1]) h+='<div style="margin-top:8px"><span class="pill">Needs studio level '+next[1]+'</span></div>';
       else h+='<div style="margin-top:8px"><button class="btn sm '+(save.money>=next[0]?'':'dis')+'" style="width:100%" data-act="tech" data-id="'+t.id+'">Research · '+money(next[0])+'</button></div>';
@@ -171,7 +171,8 @@ const Game = (function(){
   A.pickgenre=(d)=>{ SFX.click(); dev.genre=d.id; dev.topic=null; dev.step=1; renderDev(); };
   A.picktopic=(d)=>{ SFX.click(); dev.topic=d.id; dev.step=2; renderDev(); };
   A.devback=()=>{ SFX.back(); if(dev.jamMode||dev.step===0){ dev=null; hideOverlay(); return; } dev.step--; renderDev(); };
-  A.devgo=()=>{ if(!save.squad.length) return; const jamMode=dev.jamMode; const cfg=makeCfg(dev.genre,dev.topic,dev.jam||null,jamMode); dev=null; hideOverlay(); SFX.click(); launchRun(cfg,null); };
+  A.budget=(d)=>{ const i=+d.i; if(save.money<BUDGETS[i].c){ SFX.nope(); toast('Not enough cash for that campaign.'); return; } dev.budget=i; SFX.click(); const m=$('overlay').querySelector('.mb'), y=m?m.scrollTop:0; renderDev(); const m2=$('overlay').querySelector('.mb'); if(m2) m2.scrollTop=y; };
+  A.devgo=()=>{ if(!save.squad.length) return; const jamMode=dev.jamMode; const bi=dev.budget||0; if(save.money<BUDGETS[bi].c){ SFX.nope(); toast('Not enough cash for that campaign.'); return; } save.money-=BUDGETS[bi].c; const cfg=makeCfg(dev.genre,dev.topic,dev.jam||null,jamMode); cfg.budget=bi; dev=null; hideOverlay(); SFX.click(); launchRun(cfg,null); };
   A.sound=()=>{ save.settings.mute=!save.settings.mute; SFX.setMuted(save.settings.mute); persist(); renderSettings(); if(!save.settings.mute) SFX.click(); };
   A.music=()=>{ save.settings.music=!save.settings.music; SFX.setMusic(save.settings.music); persist(); renderSettings(); };
   A.haptic=()=>{ save.settings.haptics=!save.settings.haptics; SFX.hapticsOn=save.settings.haptics; persist(); renderSettings(); if(save.settings.haptics) SFX.vibe(30); };
@@ -183,7 +184,8 @@ const Game = (function(){
   A.pausequit=()=>{ showOverlay(modal('Ship it unfinished?','<p class="center">Quitting now releases the game as Early Access with what you have so far. Reviewers will say the word "premature."</p>','<button class="btn red" data-act="pausequit2">Ship unfinished</button><button class="btn sec" data-act="pausemenu">Back</button>')); };
   A.pausequit2=()=>{ hideOverlay(); Run.resume(); Run.abandon(); };
   A.pausemenu=()=>showPause();
-  A.perk=(d)=>{ const cb=perkCb; perkCb=null; hideOverlay(); SFX.card(); SFX.vibe(15); if(cb) cb(d.id); };
+  A.perk=(d)=>{ if(!guardOk()) return; const cb=perkCb; perkCb=null; hideOverlay(); SFX.card(); SFX.vibe(15); if(cb) cb(d.id); };
+  A.evt=(d)=>{ if(!guardOk()) return; const cb=evCb; evCb=null; hideOverlay(); SFX.card(); SFX.vibe(15); if(cb) cb(+d.i); };
   A.relskip=()=>{ relSkip=true; };
   A.relcont=()=>{ SFX.click(); hideOverlay(); showHub('studio'); };
 
@@ -193,8 +195,12 @@ const Game = (function(){
       '<div style="height:12px"></div><button class="btn sec sm" style="width:100%;margin-bottom:8px" data-act="credits">Credits</button><button class="btn sec sm" style="width:100%" data-act="reset1">Reset all progress</button><p class="dim center" style="font-size:11px;margin-top:10px">Saves live in this browser (localStorage). Works offline. Add to Home Screen to play like an app.</p>','<button class="btn" data-act="closeov">Done</button>'));
   }
   let perkCb=null;
+  const RG={ at:0, down:0 };
+  function armGuard(){ RG.at=performance.now(); RG.down=0; const o=$('overlay'); o.classList.add('wait'); setTimeout(()=>o.classList.remove('wait'),900); }
+  function guardOk(){ return RG.down>=RG.at+900; }
+  document.addEventListener('pointerdown',()=>{ const n=performance.now(); if(n>=RG.at+900) RG.down=n; },true);
   function showPerkPick(opts,cb){
-    perkCb=cb; SFX.floorClear && 0;
+    perkCb=cb; armGuard();
     showOverlay('<div class="modal" style="background:transparent;border:0"><div class="mh gold" style="font-size:22px">SPRINT RETROSPECTIVE</div><div class="mb"><p class="center dim" style="font-size:12px;margin:0 0 10px">'+pick(['What went well: you survived. What didn\'t: see below.','Action items were agreed. None will be done. Pick one anyway.','The meeting could have been an email. Pick a perk.'])+'</p><div class="cards3">'+
       opts.map(p=>'<button class="perk r'+p.rar+'" data-act="perk" data-id="'+p.id+'"><canvas data-av="perk:'+p.id+'"></canvas><div><b>'+esc(p.name)+'</b>'+(p.rar===3?' <span class="pill gold" style="display:inline-block;margin:0">RARE</span>':p.rar===2?' <span class="pill" style="display:inline-block;margin:0">UNCOMMON</span>':'')+'<span>'+esc(p.desc)+'</span></div></button>').join('')+
       '<button class="btn sec sm" style="width:100%" data-act="perk" data-id="_heal">Skip: heal 6 morale</button></div></div></div>');
@@ -210,25 +216,32 @@ const Game = (function(){
   delete A.sound2; delete A.music2; A.sound2=A.sound; A.music2=A.music;
 
   /* ---------------- develop wizard ---------------- */
+  function showEventPick(ev,cb){
+    evCb=cb; armGuard(); showOverlay('<div class="modal" style="background:transparent;border:0"><div class="mh gold" style="font-size:20px">'+esc(ev.title.toUpperCase())+'</div><div class="mb"><p class="center dim" style="font-size:12px;margin:0 0 10px">'+esc(ev.text)+'</p><div class="cards3">'+
+      ev.opts.map((o,i)=>'<button class="perk r1" data-act="evt" data-i="'+i+'"><div><b>'+esc(o.l)+'</b><span>'+esc(o.d)+'</span></div></button>').join('')+'</div></div></div>');
+  }
+  let evCb=null;
+  const BUDGETS=[{c:0,n:'No launch budget',d:''},{c:2000,s:1.2,f:1.1,n:'Local ads',d:'+20% sales, +10% fans'},{c:10000,s:1.55,f:1.3,n:'Influencer package',d:'+55% sales, +30% fans'},{c:40000,s:2.1,f:1.7,n:'Super Bowl spot (the small one)',d:'+110% sales, +70% fans'},{c:120000,s:3.2,f:2.6,n:'Own a stadium for a weekend',d:'+220% sales, +160% fans'}];
   function compatKnown(g,t){ return save.combos[g+'|'+t]; }
   function renderDev(){
     const lvl=level(); let head, body='', foot='';
     const steps=['Pick a genre','Pick a topic','Pick your squad'];
     if(dev.step===0){
-      head=steps[0]; body='<div class="grid2">'+GENRES.map(g=>{ const own=save.genres[g.id]; return '<button class="tile '+(own?'':'lock')+'" data-act="'+(own?'pickgenre':'unlock')+'" data-kind="genre" data-id="'+g.id+'">'+g.n+'<small>'+(own? 'likes '+g.tags.map(t=>TAGS[t].n).join(' + '):(lvl<g.lvl?'Lv '+g.lvl+' needed':'Unlock '+money(g.cost)))+'</small></button>'; }).join('')+'</div>';
+      head=steps[0]; body='<div class="grid2">'+GENRES.map(g=>{ const own=save.genres[g.id]; return '<button class="tile '+(own?'':'lock')+'" data-act="'+(own?'pickgenre':'unlock')+'" data-kind="genre" data-id="'+g.id+'">'+g.n+'<small>'+(own? 'likes '+g.tags.map(t=>TAGS[t].n).join(' + ')+'<br>Great with: '+(COMPAT[g.id].great.filter(t=>save.topics[t]).map(t=>TOPICS.find(x=>x.id===t).n).slice(0,2).join(', ')||'topics you do not own yet'):(lvl<g.lvl?'Lv '+g.lvl+' needed':'Unlock '+money(g.cost)))+'</small></button>'; }).join('')+'</div>';
       foot='<button class="btn sec" data-act="devback">Cancel</button>';
     } else if(dev.step===1){
       const gi=GENRES.find(g=>g.id===dev.genre); head=gi.n+' game about...';
-      body='<div class="grid3">'+TOPICS.map(t=>{ const own=save.topics[t.id]; const kn=compatKnown(dev.genre,t.id); const fit = (own&&(kn!=null))?kn:(own&&techLvl('analytics')?compatOf(dev.genre,t.id):null);
-        return '<button class="tile '+(own?'':'lock')+'" data-act="'+(own?'picktopic':'unlock')+'" data-kind="topic" data-id="'+t.id+'" style="min-height:70px">'+t.n+(own? (fit!=null?'<span class="fit fit'+fit+'">'+['Terrible','Decent','Great'][fit]+'</span>':'<small>fit unknown</small>'):'<small>'+(lvl<t.lvl?'Lv '+t.lvl:money(t.cost))+'</small>')+'</button>'; }).join('')+'</div><p class="dim center" style="font-size:11px;margin-top:10px">'+(techLvl('analytics')?'Analytics Dashboard shows every fit.':'Fit is revealed once you ship a combo. Research Analytics to see it up front.')+'</p>';
+      body='<div class="grid3">'+TOPICS.map(t=>{ const own=save.topics[t.id]; const kn=compatKnown(dev.genre,t.id); const fit = own?compatOf(dev.genre,t.id):null;
+        return '<button class="tile '+(own?'':'lock')+'" data-act="'+(own?'picktopic':'unlock')+'" data-kind="topic" data-id="'+t.id+'" style="min-height:70px">'+t.n+(own? (fit!=null?'<span class="fit fit'+fit+'">'+['Terrible fit','Decent fit','Great fit'][fit]+'</span>':'<small>'+(lvl<t.lvl?'Lv '+t.lvl+' needed':'')+'</small>'):'<small>'+(lvl<t.lvl?'Lv '+t.lvl:money(t.cost))+'</small>')+'</button>'; }).join('')+'</div><p class="dim center" style="font-size:11px;margin-top:10px">'+'Fit shapes the run too: Great gets a Fan Favorite per floor, fewer bugs and +25% on this genre\'s feature types; Terrible gets more bugs and tougher enemies. Score: +1.0 / -1.0.'+(techLvl('analytics')?' Analytics also pays +0.3 on Great.':'')+'</p>';
       foot='<button class="btn sec" data-act="devback">Back</button>';
     } else {
-      const gi=GENRES.find(g=>g.id===dev.genre), ti=TOPICS.find(t=>t.id===dev.topic); const slots=slotsFor(lvl); const kn=compatKnown(dev.genre,dev.topic); const fit=kn!=null?kn:(techLvl('analytics')?compatOf(dev.genre,dev.topic):null);
+      const gi=GENRES.find(g=>g.id===dev.genre), ti=TOPICS.find(t=>t.id===dev.topic); const slots=slotsFor(lvl); const fit=compatOf(dev.genre,dev.topic);
       head=(dev.jamMode?'Game Jam: ':'')+gi.n+' + '+ti.n;
       const jm=dev.jam?JAM_MODS.find(m=>m.id===dev.jam):null;
-      body='<div class="card" style="padding:10px"><div class="row"><div class="grow"><b>Fit with the market</b><div class="dim" style="font-size:12px">'+(fit!=null?COMPAT_NOTE[fit][Math.floor(hash(dev.genre+dev.topic)%3)]:'Nobody knows. Ship it to find out.')+'</div></div>'+(fit!=null?'<span class="fit fit'+fit+' tagc" style="font-size:12px;padding:4px 8px">'+COMPAT_LABEL[fit]+'</span>':'<span class="pill">???</span>')+'</div>'+(jm?'<div style="margin-top:8px;font-size:12px"><b class="gold">'+esc(jm.name)+':</b> '+esc(jm.desc)+'</div>':'')+'</div>'+
+      body='<div class="card" style="padding:10px"><div class="row"><div class="grow"><b>Fit with the market</b><div class="dim" style="font-size:12px">'+(fit!=null?COMPAT_NOTE[fit][Math.floor(hash(dev.genre+dev.topic)%3)]:'')+'</div></div>'+(fit!=null?'<span class="fit fit'+fit+' tagc" style="font-size:12px;padding:4px 8px">'+COMPAT_LABEL[fit]+'</span>':'<span class="pill">???</span>')+'</div>'+(jm?'<div style="margin-top:8px;font-size:12px"><b class="gold">'+esc(jm.name)+':</b> '+esc(jm.desc)+'</div>':'')+'</div>'+
+        '<div class="h1" style="margin-top:6px">Launch budget (paid now, spent on release)</div><div class="grid2" style="margin-bottom:8px">'+BUDGETS.map((b,i)=>'<button class="tile '+((dev.budget||0)===i?'sel':'')+(save.money<b.c?' lock':'')+'" style="min-height:54px;'+((dev.budget||0)===i?'border-color:#ffd24a;background:#2b2a14':'')+'" data-act="budget" data-i="'+i+'">'+b.n+'<small>'+(b.c?money(b.c)+' · '+b.d:'Free. Your marketing is vibes.')+'</small></button>').join('')+'</div>'+
         '<div class="h1" style="margin-top:6px">Squad ('+save.squad.length+'/'+slots+')</div>'+
-        Object.keys(save.staff).map(id=>{ const s=STAFFI[id], o=save.staff[id], on=save.squad.includes(id); return '<button class="card row" style="width:100%;text-align:left;margin-bottom:8px;color:inherit;font:inherit;'+(on?'border-color:#ffd24a;background:#2b2a14':'')+'" data-act="squad" data-id="'+id+'"><canvas class="av" data-av="staff:'+id+'"></canvas><div class="grow"><b style="font-size:14px">'+esc(s.name)+'</b> <span class="dim" style="font-size:11px">Lv '+o.lvl+'</span><div style="font-size:12px;color:#c5cbea">'+esc(s.ab.name)+': '+esc(s.ab.desc)+'</div></div><span class="pill '+(on?'gold':'')+'">'+(on?'IN':'OUT')+'</span></button>'; }).join('')+
+        Object.keys(save.staff).map(id=>{ const s=STAFFI[id], o=save.staff[id], on=save.squad.includes(id); return '<button class="card row" style="width:100%;text-align:left;margin-bottom:8px;color:inherit;font:inherit;'+(on?'border-color:#ffd24a;background:#2b2a14':'')+'" data-act="squad" data-id="'+id+'"><canvas class="av" data-av="staff:'+id+'"></canvas><div class="grow"><b style="font-size:14px">'+esc(s.name)+'</b> <span class="dim" style="font-size:11px">Lv '+o.lvl+'</span><div style="font-size:12px;color:#c5cbea">'+esc(s.ab.name)+': '+esc(abilityDesc(s.ab.id,o.lvl))+'</div></div><span class="pill '+(on?'gold':'')+'">'+(on?'IN':'OUT')+'</span></button>'; }).join('')+
         '<p class="dim center" style="font-size:11px">Squad heroes appear in the pit. More staff and more slots come with studio level.</p>';
       foot='<button class="btn green" data-act="devgo">START DEVELOPMENT</button><button class="btn sec" data-act="devback">Back</button>';
     }
@@ -242,9 +255,9 @@ const Game = (function(){
     if(prior>0) base += ' '+pick(REMAKE_SUFFIX).replace(/^:/,':');
     return base.replace(' :',':');
   }
-  function makeCfg(genre,topic,jamId,isJam){
+  function makeCfg(genre,topic,jamId,isJam,seed){
     const compat=compatOf(genre,topic); const jinfo=isJam?jamInfo():null;
-    const cfg={ genre, topic, compat, squad:save.squad.map(id=>({id,lvl:save.staff[id].lvl})), seed: isJam? hash('jam'+jinfo.key) : (Math.random()*1e9)|0, tech:techMap(), level:level(), jam:jamId||null, isJam:!!isJam, jamKey:isJam?jinfo.key:null, firstRun:!save.firstRunDone, title:'' };
+    const cfg={ genre, topic, compat, squad:save.squad.map(id=>({id,lvl:save.staff[id].lvl})), seed: seed!=null? seed : isJam? hash('jam'+jinfo.key) : (Math.random()*1e9)|0, tech:techMap(), level:level(), jam:jamId||null, isJam:!!isJam, jamKey:isJam?jinfo.key:null, firstRun:!save.firstRunDone, title:'' };
     cfg.title=makeTitle(genre,topic);
     return cfg;
   }
@@ -255,7 +268,7 @@ const Game = (function(){
     Run.relayout(); SFX.init(); Run.start(Object.assign({},cfg,{resume:snap||null})); window.scrollTo(0,0);
   }
   G.hooks=function(){
-    Run.hooks.pickPerk=showPerkPick;
+    Run.hooks.pickPerk=showPerkPick; Run.hooks.pickEvent=showEventPick;
     Run.hooks.pause=showPause;
     Run.hooks.checkpoint=(snap)=>{ if(save.run){ save.run.snap=snap; persist(); } };
     Run.hooks.end=(res)=>onRunEnd(res);
@@ -263,41 +276,44 @@ const Game = (function(){
 
   /* ---------------- scoring, reviews, release ---------------- */
   function computeScore(res,cfg){
-    let s=1.0;
+    let s=1.3;
     s+=0.5*res.floorsCleared; s+=0.6*res.bosses.length; s+=Math.min(1.2,0.08*res.feats);
     const D=Object.keys(res.tags).filter(k=>k!=='UTIL'&&res.tags[k]>0).length; s+=Math.min(1.0,0.25*Math.max(0,D-1));
     s+=Math.min(0.6,0.04*res.bugsSquashed); s-=Math.min(0.8,0.08*res.bugsAtEnd);
     s+=0.8*res.moraleFrac*(res.completed?1:0.4);
-    s+= cfg.compat===2?1: cfg.compat===0?-1:0;
+    s+= cfg.compat===2?1: cfg.compat===0?-1:0; if(cfg.compat===2 && cfg.tech&&cfg.tech.analytics) s+=0.3;
     s+=Math.min(0.6,0.05*res.affinity);
     s+=clamp(res.reviewAdd,-1.5,1);
     if(cfg.jam==='slick') s+=0.6; if(cfg.jam==='bugs') s+=0.4;
     const lv=cfg.squad.reduce((a,x)=>a+x.lvl-1,0); s+=Math.min(0.5,0.06*lv);
-    if(!res.completed) s=Math.min(s*0.85,6.2);
+    if(!res.completed){ if(res.floorsCleared>=5){ s*=0.95; } else { s*=0.88; if(s>5.6) s=5.6+(s-5.6)*0.35; } }
     return Math.round(clamp(s,1,10)*10)/10;
   }
   function band(s){ return s<3?0:s<5?1:s<6.5?2:s<8?3:s<9.3?4:5; }
-  function fill(str,cfg,title){ const g=GENRES.find(x=>x.id===cfg.genre), t=TOPICS.find(x=>x.id===cfg.topic); return str.replace(/\{t\}/g,title).replace(/\{g\}/g,g.n.toLowerCase()).replace(/\{p\}/g,t.n.toLowerCase()).replace(/\{S\}/g,save.name||'The studio'); }
+  function an(str){ return String(str).replace(/\b([Aa]) (?!(?:uni|use|usu|eu|one|ubi|ura)\w*)(?=[aeiouAEIOU]|rpg\b|RPG\b|8)/g,'$1n '); }
+  function fresh(arr){ const seen=save.seen||(save.seen=[]); let pool=arr.filter(x=>!seen.includes(x)); if(!pool.length) pool=arr; const q=pool[Math.floor(Math.random()*pool.length)]; seen.push(q); if(seen.length>70) seen.splice(0,seen.length-70); return q; }
+  function fill(str,cfg,title){ const g=GENRES.find(x=>x.id===cfg.genre), t=TOPICS.find(x=>x.id===cfg.topic); return an(str.replace(/\{t\}/g,title).replace(/\{g\}/g,g.n.toLowerCase()).replace(/\{p\}/g,t.n.toLowerCase()).replace(/\{S\}/g,save.name||'The studio')); }
   function makeReviews(score,res,cfg,title){
     const b=band(score), outs=OUTLETS.slice().sort(()=>Math.random()-.5).slice(0,4), used=new Set(), list=[];
     outs.forEach(o=>{
-      let q; if(OUTLET_QUOTES[o.id]) q=OUTLET_QUOTES[o.id][b]; else { const pool=REVIEW_QUOTES[b].filter(x=>!used.has(x)); q=pick(pool.length?pool:REVIEW_QUOTES[b]); used.add(q); }
+      let q; if(OUTLET_QUOTES[o.id]) q=fresh([OUTLET_QUOTES[o.id][b]].concat(OUTLET_ALT[o.id]&&OUTLET_ALT[o.id][b]?[].concat(OUTLET_ALT[o.id][b]):[])); else { const pool=REVIEW_QUOTES[b].filter(x=>!used.has(x)); q=fresh(pool.length?pool:REVIEW_QUOTES[b]); used.add(q); }
       let sc=clamp(Math.round((score+o.off+(Math.random()-.5)*1.4)*10)/10,0.5,10); if(o.id==='gfen') sc=clamp(Math.max(sc,6.5+Math.random()*1.5),0,10); sc=Math.round(sc*10)/10;
       list.push({ who:o.n, id:o.id, score:sc, q:fill(q,cfg,title) });
     });
     const notes=[]; const S=SPECIAL_LINES; const first=save.shipped===0;
-    if(res.bugsAtEnd>=4) notes.push(pick(S.bugs)); if(res.monet>=2) notes.push(pick(S.monet)); if(!res.completed) notes.push(pick(S.cancelled));
-    if(cfg.compat===2) notes.push(pick(S.great)); if(cfg.compat===0) notes.push(pick(S.bad)); if(first) notes.push(pick(S.first)); if(res.completed&&res.bugsAtEnd===0) notes.push(pick(S.clean));
-    return { list, notes:notes.slice(0,2).map(n=>fill(n,cfg,title)), headline:fill(pick(HEADLINES[b]),cfg,title), avg: Math.round(list.reduce((a,x)=>a+x.score,0)/list.length*10)/10 };
+    if(res.bugsAtEnd>=4) notes.push(fresh(S.bugs)); if(res.monet>=2) notes.push(fresh(S.monet)); if(!res.completed) notes.push(fresh(S.cancelled));
+    if(cfg.compat===2) notes.push(fresh(S.great)); if(cfg.compat===0) notes.push(fresh(S.bad)); if(first) notes.push(pick(S.first)); if(res.completed&&res.bugsAtEnd===0) notes.push(pick(S.clean));
+    return { list, notes:notes.slice(0,2).map(n=>fill(n,cfg,title)), headline:fill(fresh(HEADLINES[b]),cfg,title), avg: Math.round(list.reduce((a,x)=>a+x.score,0)/list.length*10)/10 };
   }
   function releaseGame(res,cfg){
     const score=computeScore(res,cfg), title=cfg.title, G0=GENRES.find(g=>g.id===cfg.genre);
     const rev=makeReviews(score,res,cfg,title);
     const mk=techLvl('marketing');
     const rnd=0.9+Math.random()*0.2;
-    let units=Math.round(Math.pow(score,2.2)*40*(1+save.fans/1800)*(1+0.2*res.monet+0.15*mk)*G0.pop*rnd);
+    let units=Math.round(Math.pow(score,2.2)*40*(1+save.fans/1800)*(1+0.2*res.monet+0.15*mk)*G0.pop*rnd*(1+0.12*techLvl('analytics')));
     if(!res.completed) units=Math.round(units*0.7);
-    const revenue=units*2+res.cash; let fansGain=Math.round(score*score*1.6+units/250);
+    const BD=BUDGETS[cfg.budget||0]; if(BD.s) units=Math.round(units*BD.s);
+    const revenue=units*2+res.cash; let fansGain=Math.round((score*score*1.6+units/250)*(BD.f||1));
     const lvlBefore=level(), notes=[], doneContracts=[];
     save.money+=revenue; save.fans+=fansGain; save.shipped++; save.best=Math.max(save.best,score);
     const st=save.stats; st.runs++; st.bugs+=res.bugsSquashed; res.bosses.forEach(b=>st.bosses[b]=(st.bosses[b]||0)+1); if(res.completed) st.clears++; if(res.died) st.deaths++; st.floorsBest=Math.max(st.floorsBest,res.floorsCleared);
@@ -353,7 +369,7 @@ const Game = (function(){
       case 'clear': k.desc='Complete a run to Release Week (beat The Publisher).'; diff=5; break;
       case 'chain': k.n=4+Math.floor(lvl/2); k.desc='Reach a feature chain of '+k.n+' in one run.'; diff=1.5; break;
       case 'nomonet': k.desc='Ship a game scoring '+x.toFixed(1)+'+ without a single Money feature.'; diff=x-4; break;
-      case 'squad': k.staff=pick(hired.length?hired:['founder']); k.desc='Ship a '+x.toFixed(1)+'+ game with '+STAFFI[k.staff].name+' in the squad.'; diff=x-4; break;
+      case 'squad': k.staff=pick(hired.length?hired:['founder']); k.desc='Ship '+(x>=8&&x<9?'an ':'a ')+x.toFixed(1)+'+ game with '+STAFFI[k.staff].name+' in the squad.'; diff=x-4; break;
     }
     k.money=Math.round((500+300*lvl+260*Math.max(0,diff))/50)*50; k.fans=Math.round(12+6*lvl+7*Math.max(0,diff));
     return k;
