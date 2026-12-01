@@ -125,7 +125,7 @@ const Run = (function(){
     if(has('pizza')){ st.morale=Math.min(st.maxMorale,st.morale+4); }
     if(has('standup')) st.shield += 5;
     st.phase='intro'; st.phaseT=0;
-    st.banner = { t:0, dur:1.7, l1: e.boss? 'BOSS: '+e.def.name.toUpperCase() : 'FLOOR '+(i+1)+': '+FLOOR_NAMES[i].toUpperCase(), l2: e.boss? e.intro : e.def.name+' - '+e.def.desc, col: e.boss?'#ff6b6b':'#ffd24a' };
+    st.banner = { t:0, dur:1.7, l1: e.boss? 'BOSS: '+e.def.name.toUpperCase() : 'FLOOR '+(i+1)+': '+FLOOR_NAMES[i].toUpperCase(), l2: (st.cfg.jam && i===0 && JAM_MODS.find(m=>m.id===st.cfg.jam)) ? ('JAM RULE - '+JAM_MODS.find(m=>m.id===st.cfg.jam).name+': '+JAM_MODS.find(m=>m.id===st.cfg.jam).desc) : e.boss? e.intro : e.def.name+' - '+e.def.desc, col: e.boss?'#ff6b6b':'#ffd24a' };
     if(e.boss){ SFX.boss(); st.shake=Math.max(st.shake,10); SFX.vibe([30,40,60]); } else SFX.swoosh();
     if(e.kind==='publisher') setDemand();
   }
